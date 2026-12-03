@@ -1,0 +1,1303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>JUKE SZN · Fantasy Playoff Edition</title>
+<meta name="description" content="Pick your running back, dodge defenders, score fantasy points. A parody fantasy football arcade game for your league group chat.">
+<meta property="og:title" content="JUKE SZN · Fantasy Playoff Edition">
+<meta property="og:description" content="Pick your RB. Dodge the Vulture, the Trade Veto and the Commish. Post your FPTS in the group chat.">
+<meta name="theme-color" content="#070c16">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Barlow+Condensed:wght@500;700&display=swap">
+<style>
+:root{
+  --bg:#070c16; --panel:#0f1828; --panel2:#16243d; --line:#23344f;
+  --ink:#eef3ff; --mute:#8fa0bf; --volt:#d7ff3a; --gold:#ffd23f; --red:#ff4d5e; --blue:#3aa0ff;
+  --display:'Bungee', Impact, 'Arial Black', system-ui, sans-serif;
+  --body:'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif;
+  --sw: 480px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;color:var(--ink);font-family:var(--body);overscroll-behavior:none}
+body{
+  background:
+    radial-gradient(900px 500px at 50% -10%, #1c3260 0%, transparent 65%),
+    radial-gradient(700px 380px at 50% 112%, #123a22 0%, transparent 65%),
+    var(--bg);
+}
+button{font-family:inherit;cursor:pointer}
+#app{display:flex;flex-direction:column;align-items:center;height:100vh;height:100dvh;padding:max(8px,env(safe-area-inset-top)) 8px 0;gap:6px}
+#hud,#ticker{width:var(--sw)}
+
+/* HUD / scoreboard */
+#hud{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;
+  background:linear-gradient(180deg,#152442,#0c1528);border:1px solid var(--line);border-radius:12px;padding:6px 10px;
+  box-shadow:0 6px 20px rgba(0,0,0,.35)}
+.hud-l{display:flex;flex-direction:column;gap:3px;min-width:0}
+.pill{font-family:var(--display);font-size:10px;letter-spacing:.04em;background:var(--volt);color:#0b1220;padding:2px 7px;border-radius:999px;width:max-content;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hDown{font-family:var(--display);font-size:15px;white-space:nowrap}
+.hud-c{text-align:center;display:flex;flex-direction:column;font-size:14px;color:var(--mute);font-weight:700;letter-spacing:.04em;white-space:nowrap}
+#hSpot{color:var(--ink);font-size:17px}
+.hud-r{display:flex;flex-direction:column;align-items:flex-end}
+.fp-label{font-size:11px;color:var(--mute);letter-spacing:.14em;font-weight:700}
+#hPts{font-family:var(--display);font-size:26px;color:var(--volt);line-height:1}
+#hPts.bump{animation:bump .45s ease}
+@keyframes bump{30%{transform:scale(1.25);color:#fff}}
+
+/* Stage */
+#stage{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line);box-shadow:0 20px 60px rgba(0,0,0,.55);
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;flex:none;background:#0d2416}
+canvas{display:block;width:100%;height:100%}
+.sbtn{position:absolute;top:10px;width:38px;height:38px;border-radius:10px;background:rgba(10,16,30,.72);border:1px solid var(--line);color:var(--ink);z-index:4;font-size:15px;display:grid;place-items:center;padding:0}
+#btnPause{right:10px} #btnMute{right:54px}
+#btnSpecial{position:absolute;right:12px;bottom:14px;width:96px;height:96px;border-radius:50%;border:3px solid var(--volt);
+  background:radial-gradient(circle at 35% 30%, #2b3d63, #0f1828);color:var(--volt);font-family:var(--display);font-size:11px;z-index:4;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;line-height:1.05;text-align:center;padding:8px;
+  box-shadow:0 0 0 6px rgba(215,255,58,.10), 0 8px 18px rgba(0,0,0,.45);touch-action:none}
+#btnSpecial .star{font-size:20px}
+#btnSpecial .dots{font-size:10px;letter-spacing:2px}
+#btnSpecial.empty{opacity:.38;border-color:var(--mute);color:var(--mute);box-shadow:none}
+#btnSpecial.ready{animation:glow 1.4s ease-in-out infinite}
+@keyframes glow{50%{box-shadow:0 0 0 10px rgba(215,255,58,.18), 0 8px 18px rgba(0,0,0,.45)}}
+
+.toast{position:absolute;left:50%;top:56px;transform:translate(-50%,-8px);width:min(92%,440px);background:rgba(9,15,28,.93);
+  border:1px solid var(--line);border-left:4px solid var(--volt);border-radius:10px;padding:8px 12px;opacity:0;transition:opacity .25s, transform .25s;pointer-events:none;z-index:5}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast .t{font-family:var(--display);font-size:15px;color:var(--volt)}
+.toast .t.bad{color:var(--red)} .toast .t.gold{color:var(--gold)}
+.toast .l{font-size:17px;color:#d5ddee;line-height:1.15;margin-top:2px}
+
+/* Overlays */
+.overlay{position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:center;overflow:auto;-webkit-overflow-scrolling:touch;
+  background:rgba(5,9,18,.80);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);padding:16px 14px;z-index:10;transition:opacity .2s;touch-action:pan-y}
+.overlay.center{align-items:center}
+.overlay.hidden{opacity:0;pointer-events:none;visibility:hidden}
+#menu{background:linear-gradient(180deg,rgba(7,12,22,.94),rgba(7,12,22,.86))}
+.menu-inner{width:100%;max-width:520px;display:flex;flex-direction:column;gap:12px;padding-bottom:18px}
+.kicker{font-size:13px;letter-spacing:.18em;color:var(--gold);font-weight:700}
+h1{font-family:var(--display);font-size:56px;margin:2px 0 0;line-height:.9}
+h1 span{color:var(--volt)}
+.tag{margin:6px 0 0;font-size:19px;color:#c9d3e8;line-height:1.18}
+.sec{font-family:var(--display);font-size:13px;margin:4px 0 -4px;color:var(--mute);letter-spacing:.06em;font-weight:400}
+.rb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:8px}
+.rb-card{background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:9px 9px 10px;color:var(--ink);text-align:left;display:flex;flex-direction:column;gap:7px;transition:border-color .15s, transform .15s}
+.rb-card:hover{transform:translateY(-1px)}
+.rb-card.sel{border-color:var(--volt);background:var(--panel2);box-shadow:0 0 0 3px rgba(215,255,58,.14)}
+.rb-top{display:flex;gap:8px;align-items:center;min-width:0}
+.jersey{width:38px;height:38px;border-radius:50%;background:var(--c1);border:3px solid var(--c2);display:grid;place-items:center;font-family:var(--display);font-size:13px;color:#fff;flex:none;text-shadow:0 1px 0 #000}
+.rb-name{font-weight:700;font-size:17px;line-height:1}
+.rb-team{font-size:12px;color:var(--mute);letter-spacing:.1em;margin-top:2px}
+.bars{display:flex;flex-direction:column;gap:3px}
+.bar{display:grid;grid-template-columns:26px 1fr;align-items:center;gap:6px;font-size:11px;color:var(--mute);font-weight:700;letter-spacing:.05em}
+.bar i{display:block;height:5px;border-radius:3px;background:linear-gradient(90deg,var(--volt) var(--v), #22324d var(--v))}
+.scout{background:linear-gradient(180deg,#152442,#0f192c);border:1px solid var(--line);border-radius:12px;padding:12px 13px;display:flex;flex-direction:column;gap:6px}
+.scout .lbl{font-size:12px;letter-spacing:.16em;color:var(--mute);font-weight:700}
+.scout .sp{font-family:var(--display);font-size:14px;color:var(--volt)}
+.scout .spd{font-size:16px;color:#cfd8ea;line-height:1.15}
+.scout .bl{font-size:17px;line-height:1.2}
+.scout .nt{font-size:16px;color:var(--gold);font-weight:700}
+.field{display:flex;flex-direction:column;gap:4px;font-size:13px;letter-spacing:.1em;color:var(--mute);font-weight:700}
+input[type=text]{font-family:var(--body);font-size:18px;background:#0b1322;border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:9px 11px;width:100%}
+input[type=text]:focus{outline:2px solid var(--volt);outline-offset:1px}
+.cta{font-family:var(--display);font-size:16px;background:var(--volt);color:#0b1220;border:0;border-radius:12px;padding:13px 18px;box-shadow:0 4px 0 #86a21a;width:100%}
+.cta:active{transform:translateY(2px);box-shadow:0 2px 0 #86a21a}
+#btnStart{position:sticky;bottom:4px;z-index:2;box-shadow:0 4px 0 #86a21a, 0 10px 24px rgba(0,0,0,.55)}
+.ghost{font-family:var(--display);font-size:13px;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:11px 14px;width:100%}
+.ghost:hover{border-color:var(--mute)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+details.how{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+details.how summary{font-family:var(--display);font-size:12px;letter-spacing:.04em;cursor:pointer;color:var(--ink)}
+details.how p, details.how li{font-size:16px;line-height:1.25;color:#cfd8ea}
+details.how ul{padding-left:18px;margin:8px 0 0}
+.inline{display:flex;gap:8px;margin-top:8px}
+.inline .ghost{width:auto;white-space:nowrap}
+.msg{font-size:15px;color:var(--gold);min-height:1em;margin:6px 0 0}
+.ch-banner{background:linear-gradient(90deg,#3a1630,#1a2140);border:1px solid #6b2a55;border-radius:12px;padding:10px 12px;font-size:17px;line-height:1.2}
+.ch-banner b{color:var(--gold)}
+.ch-banner .x{float:right;background:none;border:0;color:var(--mute);font-size:16px}
+.bests{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.bests h3{font-family:var(--display);font-size:12px;margin:0 0 6px;color:var(--mute);font-weight:400}
+.bests ol{margin:0;padding-left:20px;font-size:16px;color:#cfd8ea}
+.bests li b{color:var(--volt)}
+.fine{font-size:13px;color:#6f7f9c;line-height:1.3;margin:0}
+.hidden{display:none}
+.overlay.hidden{display:flex}
+
+.card{width:100%;max-width:460px;background:linear-gradient(180deg,#14213b,#0d1628);border:1px solid var(--line);border-radius:16px;padding:18px 16px;display:flex;flex-direction:column;gap:10px;box-shadow:0 20px 50px rgba(0,0,0,.5)}
+.card h2{font-family:var(--display);font-size:34px;margin:0;line-height:1;font-weight:400}
+.card .sub{font-size:20px;color:#cfd8ea;margin-top:-4px}
+.boss{background:#0b1322;border:1px dashed #3a4f75;border-radius:12px;padding:10px 12px}
+.boss b{font-family:var(--display);font-weight:400;color:var(--red);font-size:14px;display:block;margin-bottom:3px}
+.boss span{font-size:17px;line-height:1.2;color:#dbe3f3}
+.rumor{border-left:4px solid var(--gold);padding:4px 0 4px 10px;font-size:17px;line-height:1.2;color:#dbe3f3}
+.rumor b{display:block;font-size:12px;letter-spacing:.16em;color:var(--gold)}
+.box{background:#0b1322;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.box-head{display:flex;justify-content:space-between;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line);font-size:16px;font-weight:700}
+.box-head span:last-child{color:var(--gold)}
+.statline{display:grid;grid-template-columns:repeat(5,1fr);text-align:center}
+.statline div{padding:8px 2px}
+.statline small{display:block;font-size:11px;letter-spacing:.12em;color:var(--mute);font-weight:700}
+.statline strong{font-family:var(--display);font-weight:400;font-size:19px}
+.statline .fp strong{color:var(--volt)}
+.emoji{font-size:20px;letter-spacing:1px;line-height:1.3;word-break:break-all}
+.verdict{font-family:var(--display);font-size:16px;color:var(--gold)}
+.vs{border-radius:12px;padding:9px 12px;font-size:18px;font-weight:700;background:#132a1d;border:1px solid #2f6a43}
+.vs.lose{background:#2a1318;border-color:#6a2f3b}
+textarea#bragBox{width:100%;min-height:150px;font-family:ui-monospace,Menlo,monospace;font-size:13px;background:#0b1322;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px}
+
+/* Ticker */
+#ticker{display:flex;align-items:stretch;height:34px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:#0b1322;margin-bottom:max(8px,env(safe-area-inset-bottom));flex:none}
+.tk-label{font-family:var(--display);font-size:10px;background:var(--red);color:#fff;display:flex;align-items:center;padding:0 9px;white-space:nowrap;letter-spacing:.03em}
+.tk-track{flex:1;overflow:hidden;display:flex;align-items:center}
+#tkInner{white-space:nowrap;display:inline-block;padding-left:100%;animation:tk 160s linear infinite;font-size:16px;font-weight:500;color:#dbe3f3}
+#tkInner b{color:var(--gold);font-weight:700;margin-right:6px;letter-spacing:.04em}
+#tkInner .sep{color:#4c5f82;margin:0 16px}
+@keyframes tk{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+@media (prefers-reduced-motion: reduce){ #tkInner{animation-duration:400s} }
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="hud" aria-live="polite">
+    <div class="hud-l"><span id="hRound" class="pill">WEEK 13</span><span id="hDown">1st &amp; 10</span></div>
+    <div class="hud-c"><span id="hSpot">OWN 25</span><span id="hYds">0 YDS · 0 TD</span></div>
+    <div class="hud-r"><span class="fp-label">FPTS</span><span id="hPts">0.0</span></div>
+  </header>
+
+  <main id="stage">
+    <canvas id="cv" aria-label="Game field"></canvas>
+    <div id="toast" class="toast"><div class="t"></div><div class="l"></div></div>
+    <button id="btnMute" class="sbtn" aria-label="Toggle sound">🔊</button>
+    <button id="btnPause" class="sbtn" aria-label="Pause">❚❚</button>
+    <button id="btnSpecial" aria-label="Special move"><span class="star">★</span><span class="nm">SPECIAL</span><span class="dots">●</span></button>
+
+    <!-- Rusher select -->
+    <section id="menu" class="overlay">
+      <div class="menu-inner">
+        <div>
+          <div class="kicker">FANTASY PLAYOFF EDITION · 2026</div>
+          <h1>JUKE <span>SZN</span></h1>
+          <p class="tag">Pick your back. Dodge the defense, the Vulture and the Commish. Rack up fantasy points and post the receipts in the group chat.</p>
+        </div>
+        <div id="chBanner" class="ch-banner hidden"></div>
+        <h2 class="sec">CHOOSE YOUR RUSHER</h2>
+        <div id="rbGrid" class="rb-grid"></div>
+        <div id="scout" class="scout"></div>
+        <label class="field">MANAGER NAME (FOR BRAGGING)
+          <input id="mgrName" type="text" maxlength="18" placeholder="e.g. Waiver Wire Wizard" autocomplete="off">
+        </label>
+        <button id="btnStart" class="cta">START DRIVE ▸</button>
+        <details class="how">
+          <summary>HOW TO PLAY</summary>
+          <ul>
+            <li><b>Move:</b> arrow keys / WASD, or drag anywhere on the field (phone).</li>
+            <li><b>Special:</b> Space or the ★ button. One charge per play; Insider Scoops refill it.</li>
+            <li><b>Downs:</b> real ones. Gain 10 yards in 4 tries or it's a turnover and your season ends.</li>
+            <li><b>Scoring:</b> 0.1 per rush yard, 6 per TD, +2 for 40+ yard runs, +3 at every 100 total yards.</li>
+            <li><b>Pickups:</b> 💎 Waiver Gem (+1 & speed), 📰 Insider Scoop (+1 special), 🔗 Handcuff (survive one tackle).</li>
+            <li><b>Each TD</b> advances you a week, from Rivalry Week to the Championship, then Dynasty Mode.</li>
+          </ul>
+        </details>
+        <details class="how" id="chDetails">
+          <summary>GOT A CHALLENGE CODE?</summary>
+          <p>Paste a code a league-mate sent you. You'll face the exact same defensive looks and pickups.</p>
+          <div class="inline"><input id="chInput" type="text" placeholder="JUKE-..." autocomplete="off"><button id="btnCh" class="ghost">LOAD</button></div>
+          <p id="chMsg" class="msg"></p>
+        </details>
+        <div id="bests" class="bests hidden"></div>
+        <p class="fine">Unofficial parody fan game, not affiliated with or endorsed by the NFL, any team or any player. Player names are used for commentary. Storylines current as of Dec 3, 2026.</p>
+      </div>
+    </section>
+
+    <!-- Round intro -->
+    <section id="roundCard" class="overlay center hidden">
+      <div class="card">
+        <div class="kicker" id="rKicker">REGULAR SEASON</div>
+        <h2 id="rTitle">WEEK 13</h2>
+        <div class="sub" id="rSub">Rivalry Week</div>
+        <div class="boss"><b id="rBossName">NEW THREAT</b><span id="rBossDesc"></span></div>
+        <div class="rumor"><b>RUMOR MILL</b><span id="rRumor"></span></div>
+        <button id="btnGo" class="cta">LET'S RIDE ▸</button>
+      </div>
+    </section>
+
+    <!-- Pause -->
+    <section id="pauseCard" class="overlay center hidden">
+      <div class="card">
+        <div class="kicker">TIMEOUT</div>
+        <h2>PAUSED</h2>
+        <div class="sub">The refs are reviewing your lineup decisions.</div>
+        <button id="btnResume" class="cta">RESUME ▸</button>
+        <button id="btnQuit" class="ghost">QUIT TO RUSHER SELECT</button>
+      </div>
+    </section>
+
+    <!-- Game over -->
+    <section id="overCard" class="overlay hidden">
+      <div class="card">
+        <div class="kicker" id="oKicker">FINAL BOX SCORE</div>
+        <h2 id="oTitle">TURNOVER ON DOWNS</h2>
+        <div class="box">
+          <div class="box-head"><span id="oRB">RB</span><span id="oRound">WEEK 13</span></div>
+          <div class="statline">
+            <div><small>CAR</small><strong id="oCar">0</strong></div>
+            <div><small>YDS</small><strong id="oYds">0</strong></div>
+            <div><small>LNG</small><strong id="oLng">0</strong></div>
+            <div><small>TD</small><strong id="oTd">0</strong></div>
+            <div class="fp"><small>FPTS</small><strong id="oPts">0</strong></div>
+          </div>
+        </div>
+        <div id="oEmoji" class="emoji"></div>
+        <div id="oVerdict" class="verdict"></div>
+        <div id="oVs" class="vs hidden"></div>
+        <button id="btnBrag" class="cta">📣 COPY BRAG + CHALLENGE CODE</button>
+        <textarea id="bragBox" class="hidden" readonly></textarea>
+        <p id="copyMsg" class="msg"></p>
+        <div class="row2">
+          <button id="btnAgain" class="ghost">RUN IT BACK</button>
+          <button id="btnSwitch" class="ghost">SWITCH RUSHER</button>
+        </div>
+        <details class="how">
+          <summary>ADD YOUR GAME LINK TO BRAGS</summary>
+          <p>Paste the link where you're hosting this game. It'll be added to every brag, with the challenge built in.</p>
+          <input id="linkInput" type="text" placeholder="https://..." autocomplete="off">
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer id="ticker" aria-label="Rumor mill ticker">
+    <div class="tk-label">RUMOR MILL</div>
+    <div class="tk-track"><div id="tkInner"></div></div>
+  </footer>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+/* ============================== CONFIG ============================== */
+const SHARE_URL = ''; // Optional: paste your hosted game URL here so brags always include it.
+const W = 680, PPY = 18, FX0 = 20, FIELD_W = 53.33, CX = FIELD_W / 2, FIELD_PX = FIELD_W * PPY, WORLD_PX = FIELD_PX + FX0 * 2;
+let H = 1100, camX = (WORLD_PX - W) / 2;
+const CAM_FRAC = 0.66;
+
+const RBS = [
+  { id:'gibbs', name:'Jahmyr Gibbs', team:'DET', num:'0', c1:'#0076B6', c2:'#C9D1D6', spd:10, pwr:6, elu:9,
+    sp:'burst', spName:'Bell Cow Burst', spShort:'BURST',
+    spDesc:'1.4 seconds of turbo. His coach called him the bell cow this year. Ring it.',
+    blurb:'Ran for 205 yards and 3 TDs on the Bears on Thanksgiving... in a 39-35 Lions loss. Now within range of Billy Sims for No. 2 on Detroit\'s career rushing list.',
+    note:'This Sunday: Lions at Falcons. Yes, that means vs. Bijan.',
+    td:['Gibbs hits the home-run button. Again.','That sound? The bell cow ringing.','Billy Sims just felt a chill.'] },
+  { id:'saquon', name:'Saquon Barkley', team:'PHI', num:'26', c1:'#004C54', c2:'#A5ACAF', spd:8, pwr:8, elu:8,
+    sp:'hurdle', spName:'Reverse Hurdle', spShort:'HURDLE',
+    spDesc:'Leap over anyone in your path. Untouchable for 0.85s while airborne.',
+    blurb:'Says the Eagles assured him he wasn\'t getting traded at the Nov. 10 deadline. Then a stinger scare on Thanksgiving as Philly escaped Dallas 39-38.',
+    note:'Trade status: staying. Defenders\' status: horizontal.',
+    td:['Staying in Philly AND staying in the end zone.','Reverse-hurdle energy, forward-only results.','The trade deadline is over. So is this defense.'] },
+  { id:'bijan', name:'Bijan Robinson', team:'ATL', num:'7', c1:'#A71930', c2:'#1c1c1c', spd:9, pwr:8, elu:9,
+    sp:'spin', spName:'Do-It-All Spin', spShort:'SPIN',
+    spDesc:'A 0.9s spin move that phases right through tacklers.',
+    blurb:'Led the NFL with 2,298 scrimmage yards in 2025 and still said it wasn\'t enough. New coach Kevin Stefanski, new backfield buddy Brian Robinson Jr.',
+    note:'This Sunday: Falcons host the Lions. Gibbs vs. Bijan. Choose wisely.',
+    td:['Bijan scores. He\'ll probably say it wasn\'t enough.','The do-it-all back did it all. Again.','Bijan and Brian? Bijan, then touchdown.'] },
+  { id:'jeanty', name:'Ashton Jeanty', team:'LV', num:'2', c1:'#15161a', c2:'#A5ACAF', spd:7, pwr:9, elu:7,
+    sp:'stiff', spName:'Wake-Up Call Stiff Arm', spShort:'STIFF ARM',
+    spDesc:'Loads two automatic stiff arms. The next 2 tacklers get sent into next week.',
+    blurb:'Got 2 carries vs. the Jets in a demotion Vegas hoped would be a "wake-up call." Answered with a 68-yard TD catch from rookie QB Fernando Mendoza.',
+    note:'Workload: decided week to week. Like your lineup.',
+    td:['Wake-up call answered. Loudly.','Week-to-week workload, right-now touchdown.','Nobody is snoozing on that one.'] },
+  { id:'love', name:'Jeremiyah Love', team:'ARI', num:'4', c1:'#97233F', c2:'#FFB612', spd:10, pwr:7, elu:9,
+    sp:'juke', spName:'Rookie Juice Juke', spShort:'JUKE',
+    spDesc:'An instant 3-yard cut plus a split second of untouchable.',
+    blurb:'No. 3 overall pick out of Notre Dame and the preseason Offensive Rookie of the Year favorite. Ankle issues have made Year 1 in Arizona a grind.',
+    note:'Dynasty managers: still believing.',
+    td:['Rookie Juice! OROY voters, please hold.','Dynasty managers everywhere: "I TOLD YOU."','Welcome to the league, kid.'] },
+  { id:'rhamondre', name:'Rhamondre Stevenson', team:'NE', num:'38', c1:'#002244', c2:'#C60C30', spd:7, pwr:9, elu:6,
+    sp:'truck', spName:'Four-Score Truck', spShort:'TRUCK',
+    spDesc:'1.6 seconds of bulldozer mode. Anyone in the way gets flattened.',
+    blurb:'Dropped the first four-touchdown game of 2026: three on the ground, one through the air. Pure waiver-wire hero energy.',
+    note:'Whoever dropped him is in witness protection.',
+    td:['Rhamondre wants four. He\'s done it before.','Waiver-wire hero hits pay dirt.','That\'s one. He\'s counting to four.'] },
+];
+RBS.forEach(r => {
+  r.maxS = 7.9 + r.spd * 0.29;
+  r.acc = 20 + r.elu * 2.6;
+  r.brk = 0.04 + r.pwr * 0.035;
+});
+
+const BOSS = {
+  vulture:{ label:'THE VULTURE', col:'#8a4dff', ring:'#d6c2ff' },
+  veto:   { label:'TRADE VETO',  col:'#ff7a1a', ring:'#ffd2b0' },
+  commish:{ label:'THE COMMISH', col:'#ffd23f', ring:'#7a5c00' },
+  hotseat:{ label:'HOT SEAT',    col:'#ff3b2f', ring:'#ffb3a8' },
+};
+
+const ROUNDS = [
+  { wk:'WEEK 13', name:'Rivalry Week', kicker:'REGULAR SEASON', n:8, mult:1.00, bosses:[], snow:false,
+    bossName:'WARM-UP', bossDesc:'No bosses yet. Just eight hungry defenders and a whole lot of group-chat pressure.',
+    rumor:'Lions at Falcons this Sunday means Gibbs vs. Bijan. Every fantasy group chat has already picked a side.' },
+  { wk:'WEEK 14', name:'Regular Season Finale', kicker:'PLAYOFF PUSH', n:9, mult:1.06, bosses:['vulture'], snow:false,
+    bossName:'NEW THREAT: THE VULTURE 🦅', bossDesc:'A goal-line specialist lurks by the end zone. He doesn\'t want yards. He wants YOUR touchdown.',
+    rumor:'Hot seat watch: as of Thanksgiving week, zero NFL head coaches had been fired in 2026. The seats remain on preheat.' },
+  { wk:'WEEK 15', name:'Quarterfinals', kicker:'FANTASY PLAYOFFS', n:10, mult:1.11, bosses:['veto'], snow:false,
+    bossName:'NEW THREAT: TRADE VETO 🚫', bossDesc:'Mirrors every lateral move you make, like the league-mate who vetoes every deal on principle.',
+    rumor:'Saquon says the Eagles assured him he wasn\'t being traded. Nobody has assured your trade partner of anything.' },
+  { wk:'WEEK 16', name:'Semifinals', kicker:'FANTASY PLAYOFFS', n:10, mult:1.15, bosses:['commish'], snow:true,
+    bossName:'NEW THREAT: THE COMMISH 👑 + SNOW GAME ❄️', bossDesc:'Footing is slick and the Commish is extra wide. The rules are whatever he says they are.',
+    rumor:'Rhamondre Stevenson posted 2026\'s first four-TD game. Somewhere, the manager who dropped him is staring at a wall.' },
+  { wk:'WEEK 17', name:'The Championship', kicker:'TITLE GAME', n:11, mult:1.19, bosses:['hotseat','vulture'], snow:false,
+    bossName:'FINAL BOSS: HOT SEAT BLITZ 🔥', bossDesc:'Linebackers blitz at the snap like their coach\'s job depends on it. And the Vulture is back.',
+    rumor:'Bijan led the NFL in scrimmage yards last season and called it not enough. That\'s championship energy. Borrow some.' },
+];
+function roundCfg(i){
+  if (i < ROUNDS.length) return ROUNDS[i];
+  const k = i - ROUNDS.length + 1;
+  const pool = ['vulture','veto','commish','hotseat'];
+  const b = [pool[k % 4], pool[(k + 1) % 4]];
+  return { wk:'DYNASTY Y' + k, name:'Dynasty Mode', kicker:'YOU WON THE CHIP', n:11, mult:Math.min(1.19 + 0.03 * k, 1.42), bosses:b, snow:k % 2 === 0,
+    bossName:'DOUBLE TROUBLE: ' + b.map(x => BOSS[x].label).join(' + '), bossDesc:'You won it all. Now defend the title. Defenses get faster every year.',
+    rumor: TICKER[(k * 5) % TICKER.length][1] };
+}
+
+const TICKER = [
+  ['GIBBS VS BIJAN','Lions visit the Falcons this Sunday. Every fantasy group chat has already picked a side.'],
+  ['THANKSGIVING HANGOVER','Jahmyr Gibbs ran for 205 yards and 3 TDs vs. Chicago... in a 39-35 Lions loss. Fantasy managers: grateful. Lions fans: less so.'],
+  ['HISTORY WATCH','Gibbs is closing in on Billy Sims for No. 2 on Detroit\'s career rushing list. Barry Sanders remains comfortably No. 1.'],
+  ['DEADLINE DRAMA','Saquon Barkley says the Eagles assured him he wasn\'t getting traded. The defenders in this game received no such assurances.'],
+  ['INJURY WIRE','Saquon had a stinger scare on Thanksgiving in Dallas as Philly escaped 39-38. Philly blood pressure: questionable.'],
+  ['NEVER SATISFIED','Bijan Robinson led the NFL with 2,298 scrimmage yards in 2025, then said it wasn\'t good enough. Your last-place team felt that.'],
+  ['NAME GAME','Atlanta\'s backfield is Bijan Robinson and Brian Robinson Jr. Tacklers keep double-checking the jersey.'],
+  ['WAKE-UP CALL','Ashton Jeanty went from 2 carries vs. the Jets to catching a 68-yard TD from rookie QB Fernando Mendoza.'],
+  ['FOUR-PLAY','Rhamondre Stevenson logged the first four-touchdown game of 2026. Whoever dropped him has gone quiet in the group chat.'],
+  ['ROOKIE WATCH','Jeremiyah Love, the No. 3 overall pick, entered 2026 as the Offensive Rookie of the Year favorite. Ankle issues have made Year 1 a grind.'],
+  ['GET WELL SOON','De\'Von Achane\'s 2026 ended with a torn ACL back in September. Every Achane drafter is also still recovering.'],
+  ['HOT SEAT','As of Thanksgiving week, zero head coaches had been fired in 2026. The seats remain set to preheat.'],
+  ['NFC NORTH','Chicago outlasted Detroit 39-35 on Thanksgiving. Caleb Williams\' Bears are making noise in December.'],
+  ['CHIEFS WATCH','Kansas City dropped a Thanksgiving grinder in Buffalo. Only one of KC\'s eight wins has come against a team with a winning record.'],
+  ['BYE WEEK HOMEWORK','Raiders rookie QB Fernando Mendoza is using his Week 13 bye to work on handling pressure. Same, Fernando. Same.'],
+  ['PSA','Fantasy playoffs are close. Check the injury report before you "set it and forget it."'],
+];
+
+const LINES = {
+  loss:['Stuffed at the line. Your opponent\'s bench just perked up.','Negative yards. Analysts are drafting "sell" takes as we speak.','That run just got the "questionable" tag.','Tackled for loss. Somebody check the injury report on your vibes.'],
+  short:['Grinding. It\'s a floor play, not a ceiling play.','Volume is volume. Analysts call this "usage."','Short gain. The group chat says nothing. Ominous.','Three yards and a cloud of fantasy anxiety.'],
+  first:['Moving the chains like a commish moving the trade deadline.','First down. Group chat: "he\'s so back."','Move the sticks! Your projection just ticked up.','First down. Bench mob in shambles.'],
+  big:['Explosive! Somebody screenshot the live scoring.','That\'s a league-winner run. Your opponent just left the chat.','Chunk play! The waiver wire wishes it found you first.','Big gain. Your opponent is refreshing the app with real concern.'],
+  td:['Six points and a group-chat victory lap.','The end zone has been notified. So has your opponent.','Start drafting the trash talk.','Pay dirt. Your matchup projection just flipped.'],
+  tod:['That\'s a dreaded zero in the flex.','Drive over. Time to read the waiver wire at 3am.','Your season ends here. The consolation bracket awaits.'],
+  safety:['Tackled in your own end zone. Even the defense scored on you.'],
+};
+
+/* ============================== UTIL ============================== */
+const $ = id => document.getElementById(id);
+const clamp = (v,a,b) => v < a ? a : v > b ? b : v;
+const pick = (arr, r = Math.random) => arr[Math.floor(r() * arr.length) % arr.length];
+const fmt1 = n => (Math.round(n * 10) / 10).toFixed(1);
+const store = {
+  get(k, d){ try { const v = localStorage.getItem('jukeszn.' + k); return v == null ? d : JSON.parse(v); } catch(e){ return d; } },
+  set(k, v){ try { localStorage.setItem('jukeszn.' + k, JSON.stringify(v)); } catch(e){} },
+};
+function mulberry32(a){ return function(){ a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const isCoarse = (() => { try { return matchMedia('(pointer:coarse)').matches; } catch(e){ return false; } })();
+const reduceMotion = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch(e){ return false; } })();
+function buzz(ms){ try { navigator.vibrate && navigator.vibrate(ms); } catch(e){} }
+
+/* ============================== AUDIO ============================== */
+const SFX = {
+  ctx:null, on: store.get('sound', true),
+  init(){ if (!this.ctx){ try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){} }
+          if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(()=>{}); },
+  tone(f, d, type = 'square', v = 0.05, slide = 0, delay = 0){
+    if (!this.on || !this.ctx) return;
+    try {
+      const t = this.ctx.currentTime + delay, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, f + slide), t + d);
+      g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g); g.connect(this.ctx.destination); o.start(t); o.stop(t + d + 0.02);
+    } catch(e){}
+  },
+  noise(d, v = 0.08, freq = 800){
+    if (!this.on || !this.ctx) return;
+    try {
+      const n = Math.floor(this.ctx.sampleRate * d), b = this.ctx.createBuffer(1, n, this.ctx.sampleRate), data = b.getChannelData(0);
+      for (let i = 0; i < n; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / n);
+      const s = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+      f.type = 'lowpass'; f.frequency.value = freq; g.gain.value = v; s.buffer = b;
+      s.connect(f); f.connect(g); g.connect(this.ctx.destination); s.start();
+    } catch(e){}
+  },
+  whistle(){ this.tone(2300, 0.09, 'sine', 0.05); this.tone(2100, 0.22, 'sine', 0.05, 0, 0.1); },
+  hit(){ this.noise(0.18, 0.18, 500); this.tone(90, 0.15, 'sine', 0.12, -40); },
+  pop(){ this.tone(660, 0.07, 'square', 0.04); this.tone(990, 0.09, 'square', 0.04, 0, 0.07); },
+  special(){ this.tone(300, 0.25, 'sawtooth', 0.04, 600); },
+  td(){ [523,659,784,1046].forEach((f,i) => this.tone(f, 0.18, 'square', 0.045, 0, i * 0.1)); this.noise(1.2, 0.05, 2400); },
+  bad(){ this.tone(220, 0.35, 'sawtooth', 0.04, -120); },
+};
+
+/* ============================== DOM REFS ============================== */
+const cv = $('cv'), ctx = cv.getContext('2d'), stage = $('stage');
+let dpr = 1, cssScale = 1;
+
+function layout(){
+  const hud = $('hud'), tk = $('ticker');
+  const availW = Math.min(window.innerWidth - 16, 560);
+  const availH = window.innerHeight - hud.offsetHeight - tk.offsetHeight - 30;
+  const w = Math.max(260, Math.floor(Math.min(availW, availH * W / 860)));
+  H = Math.round(clamp(W * availH / w, 860, 1400));
+  const h = Math.floor(w * H / W);
+  stage.style.width = w + 'px'; stage.style.height = h + 'px';
+  document.documentElement.style.setProperty('--sw', w + 'px');
+  dpr = Math.min(window.devicePixelRatio || 1, 2) * (w / W);
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  cssScale = w / W;
+}
+window.addEventListener('resize', layout);
+
+/* ============================== MENU ============================== */
+let selIdx = store.get('rb', 2); if (!(selIdx >= 0 && selIdx < RBS.length)) selIdx = 2;
+let pendingChallenge = null;
+
+function buildMenu(){
+  const grid = $('rbGrid'); grid.textContent = '';
+  RBS.forEach((r, i) => {
+    const b = document.createElement('button');
+    b.className = 'rb-card' + (i === selIdx ? ' sel' : '');
+    b.setAttribute('aria-pressed', i === selIdx);
+    b.style.setProperty('--c1', r.c1); b.style.setProperty('--c2', r.c2);
+    const top = document.createElement('div'); top.className = 'rb-top';
+    const j = document.createElement('div'); j.className = 'jersey'; j.textContent = r.num;
+    const meta = document.createElement('div');
+    const nm = document.createElement('div'); nm.className = 'rb-name'; nm.textContent = r.name;
+    const tm = document.createElement('div'); tm.className = 'rb-team'; tm.textContent = r.team + ' · RB';
+    meta.append(nm, tm); top.append(j, meta);
+    const bars = document.createElement('div'); bars.className = 'bars';
+    [['SPD', r.spd], ['PWR', r.pwr], ['ELU', r.elu]].forEach(([k, v]) => {
+      const row = document.createElement('div'); row.className = 'bar';
+      const l = document.createElement('span'); l.textContent = k;
+      const bar = document.createElement('i'); bar.style.setProperty('--v', (v * 10) + '%');
+      row.append(l, bar); bars.append(row);
+    });
+    b.append(top, bars);
+    b.addEventListener('click', () => { selIdx = i; store.set('rb', i); buildMenu(); SFX.init(); SFX.pop(); });
+    grid.append(b);
+  });
+  const r = RBS[selIdx], sc = $('scout'); sc.textContent = '';
+  const add = (cls, txt) => { const d = document.createElement('div'); d.className = cls; d.textContent = txt; sc.append(d); };
+  add('lbl', 'SCOUTING REPORT · ' + r.name.toUpperCase());
+  add('sp', '★ ' + r.spName);
+  add('spd', r.spDesc);
+  add('bl', r.blurb);
+  add('nt', r.note);
+  renderBests();
+  renderChallengeBanner();
+}
+
+function renderBests(){
+  const b = store.get('bests', []), el = $('bests');
+  if (!Array.isArray(b) || !b.length){ el.classList.add('hidden'); return; }
+  el.classList.remove('hidden'); el.textContent = '';
+  const h = document.createElement('h3'); h.textContent = 'YOUR PERSONAL BESTS'; el.append(h);
+  const ol = document.createElement('ol');
+  b.slice(0, 5).forEach(x => {
+    const li = document.createElement('li');
+    const s = document.createElement('b'); s.textContent = fmt1(+x.s || 0) + ' FPTS';
+    li.append(s, document.createTextNode(' · ' + String(x.rb || '').slice(0, 30) + ' · ' + String(x.w || '').slice(0, 20)));
+    ol.append(li);
+  });
+  el.append(ol);
+}
+
+function renderChallengeBanner(){
+  const el = $('chBanner');
+  if (!pendingChallenge){ el.classList.add('hidden'); return; }
+  el.classList.remove('hidden'); el.textContent = '';
+  const x = document.createElement('button'); x.className = 'x'; x.textContent = '✕'; x.setAttribute('aria-label', 'Clear challenge');
+  x.addEventListener('click', () => { pendingChallenge = null; renderChallengeBanner(); });
+  const rb = RBS.find(r => r.id === pendingChallenge.r);
+  const t1 = document.createElement('b'); t1.textContent = '🏈 CHALLENGE: ';
+  const t2 = document.createTextNode(pendingChallenge.n + ' dropped ' + fmt1(pendingChallenge.s) + ' FPTS' + (rb ? ' with ' + rb.name : '') + '. Same defense, same pickups, any rusher. Beat it.');
+  el.append(x, t1, t2);
+}
+
+/* ============================== CHALLENGE CODES ============================== */
+function b64urlEncode(str){
+  const bytes = new TextEncoder().encode(str); let bin = '';
+  bytes.forEach(b => bin += String.fromCharCode(b));
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function b64urlDecode(s){
+  let b = s.replace(/-/g, '+').replace(/_/g, '/'); while (b.length % 4) b += '=';
+  const bin = atob(b), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+function encodeChallenge(o){ return 'JUKE-' + b64urlEncode(JSON.stringify(o)); }
+function decodeChallenge(code){
+  try {
+    const m = String(code || '').trim().match(/JUKE-([A-Za-z0-9_-]+)/); if (!m) return null;
+    const o = JSON.parse(b64urlDecode(m[1]));
+    const s = Number(o.s), seed = Number(o.seed);
+    if (!isFinite(s) || !Number.isInteger(seed) || seed < 0 || seed > 1e9) return null;
+    return { n: String(o.n || 'A league-mate').slice(0, 18), s: clamp(s, -50, 9999), seed, r: RBS.some(r => r.id === o.r) ? o.r : null, w: String(o.w || '').slice(0, 20) };
+  } catch(e){ return null; }
+}
+
+/* ============================== GAME STATE ============================== */
+let G = null, cam = 25, idleT = 0;
+const input = { kx:0, ky:0, keys:new Set(), jx:0, jy:0, jActive:false, jid:null, ox:0, oy:0, cx:0, cy:0 };
+let snow = [];
+
+function newGame(){
+  const ch = pendingChallenge;
+  const seed = ch ? ch.seed : Math.floor(Math.random() * 1e6);
+  G = { rb: RBS[selIdx], seed, challenge: ch, round:0, los:25, fd:35, down:1, play:0,
+        yds:0, td:0, fpts:0, carries:0, longest:0, mile:0, plays:[], state:'intro',
+        t:0, defs:[], ol:[], picks:[], parts:[], p:null, paused:false, deadT:0, pending:null, rng2: mulberry32(seed ^ 0x9e3779b9) };
+  cam = 25;
+  hud(); showRound();
+}
+
+function mkDef(pos, x, y, spd, rng){
+  const nums = { DL:[90,99], LB:[50,59], CB:[20,29], S:[30,39], V:[40,49], X:[10,19], K:[0,9] }[pos] || [60, 69];
+  return { pos, x, y, hx:x, hy:y, vx:0, vy:0, r:0.92, spd, lead:0.35 + rng() * 0.5, agil:4.2 + rng() * 1.6,
+           engage: pos === 'DL' ? 0.55 + rng() * 0.8 : 0, read: pos === 'LB' ? 0.25 + rng() * 0.3 : 0,
+           stun:0, num: nums[0] + Math.floor(rng() * (nums[1] - nums[0] + 1)), boss:null, face:-Math.PI / 2 };
+}
+
+function setupPlay(){
+  const R = roundCfg(G.round);
+  const rng = mulberry32(G.seed * 31 + G.play * 7919 + G.round * 104729 + 17);
+  G.cfg = R; G.t = 0; G.state = 'presnap'; G.parts = G.parts.filter(p => p.screen);
+  const los = G.los;
+  const comp = los > 82 ? 0.55 : 1;
+  G.p = { x: CX + (rng() - 0.5) * 2, y: los - 4.5, vx:0, vy:0, r: 0.98 - G.rb.elu * 0.012, face: Math.PI / 2,
+          charges:1, spT:0, inv:0, boost:0, stiff:0, cuff:0, trail:[], kick:0 };
+  const slots = [['DL',-1.8,1],['DL',1.8,1],['LB',0,5],['CB',-17,7.5],['CB',17,7.5],['S',-6,13],['LB',-8,5],['LB',8,5],['DL',-5.5,1],['S',6,13],['DL',5.5,1]];
+  const base = { DL:7.1, LB:8.1, CB:8.75, S:8.55 };
+  G.defs = [];
+  for (let i = 0; i < Math.min(R.n, slots.length); i++){
+    const [pos, dx, dy] = slots[i];
+    const y = Math.min(los + (pos === 'DL' ? dy : dy * comp), 108);
+    G.defs.push(mkDef(pos, clamp(CX + dx + (rng() - 0.5) * 2.4, 1.5, FIELD_W - 1.5), y, base[pos] * R.mult * (0.95 + rng() * 0.1), rng));
+  }
+  R.bosses.forEach(b => {
+    if (b === 'vulture'){ const d = mkDef('V', CX + (rng() - 0.5) * 8, Math.min(99, Math.max(95, los + 6)), 9.7 * R.mult, rng); d.boss = 'vulture'; G.defs.push(d); }
+    if (b === 'veto'){ const d = mkDef('X', CX, Math.min(los + 10 * comp + 1, 106), 9.1 * R.mult, rng); d.boss = 'veto'; d.lead = 0.5; G.defs.push(d); }
+    if (b === 'commish'){ const d = mkDef('K', clamp(CX + (rng() - 0.5) * 12, 3, FIELD_W - 3), Math.min(los + 9 * comp, 106), 8.3 * R.mult, rng); d.boss = 'commish'; d.r = 1.5; d.lead = 0; G.defs.push(d); }
+    if (b === 'hotseat'){
+      let tagged = false;
+      G.defs.forEach(d => { if (d.pos === 'LB'){ d.read = 0; d.spd += 0.55; d.hot = true; if (!tagged){ d.boss = 'hotseat'; tagged = true; } } });
+    }
+  });
+  G.ol = [-4.4, -2.2, 0, 2.2, 4.4].map((dx, i) => ({ x: CX + dx, y: los - 0.7, num: 60 + ((G.play * 3 + i * 7) % 20) }));
+  G.picks = [];
+  const np = rng() < 0.22 ? 0 : rng() < 0.7 ? 1 : 2;
+  for (let i = 0; i < np; i++){
+    const roll = rng();
+    const type = roll < 0.45 ? 'gem' : roll < 0.75 ? 'scoop' : 'cuff';
+    const py = los + 8 + rng() * 30;
+    if (py < 98) G.picks.push({ type, x: 4 + rng() * (FIELD_W - 8), y: py, t: rng() * 6 });
+  }
+  hud(); updateSpecialBtn();
+}
+
+/* ============================== FLOW ============================== */
+function hike(){
+  if (!G || G.state !== 'presnap' || G.paused) return;
+  SFX.init(); SFX.whistle();
+  G.state = 'live'; G.t = 0;
+  hideToast(1200);
+}
+
+function useSpecial(){
+  if (!G || G.paused) return;
+  if (G.state === 'presnap'){ hike(); return; }
+  const p = G.p, rb = G.rb;
+  if (G.state !== 'live' || p.charges <= 0) return;
+  p.charges--;
+  SFX.special(); buzz(15);
+  switch (rb.sp){
+    case 'burst': p.spT = 1.4; break;
+    case 'spin': p.spT = 0.9; break;
+    case 'hurdle': p.spT = 0.85; break;
+    case 'stiff': p.stiff += 2; p.spT = 0.4; break;
+    case 'truck': p.spT = 1.6; break;
+    case 'juke': {
+      let dir = Math.sign(inputVec().x);
+      if (!dir){
+        let best = null, bd = 1e9;
+        G.defs.forEach(d => { if (d.stun > 0) return; const dd = Math.hypot(d.x - p.x, d.y - p.y); if (dd < bd){ bd = dd; best = d; } });
+        dir = best ? (best.x > p.x ? -1 : 1) : 1;
+        if (p.x < 4) dir = 1; if (p.x > FIELD_W - 4) dir = -1;
+      }
+      for (let i = 0; i < 5; i++) p.trail.push({ x: p.x + dir * i * 0.6, y: p.y, a: 0.6 - i * 0.08 });
+      p.x = clamp(p.x + dir * 3.2, 0.7, FIELD_W - 0.7); p.vx = dir * rb.maxS * 0.8;
+      p.inv = 0.45; p.spT = 0.45; break;
+    }
+  }
+  popup(rb.spName.toUpperCase() + '!', p.x, p.y + 2.2, '#d7ff3a', 1.1);
+  updateSpecialBtn();
+}
+
+function endPlay(kind){
+  const p = G.p;
+  G.state = 'dead';
+  G.deadT = kind === 'td' ? 1.7 : 1.05;
+  G.carries++;
+  let spot = kind === 'td' ? 100 : Math.min(Math.round(p.y), 99);
+  const gain = spot - G.los;
+  G.yds += gain; G.longest = Math.max(G.longest, gain);
+  let pts = gain * 0.1, notes = [];
+  if (gain >= 40){ pts += 2; notes.push('+2 BIG PLAY'); }
+  while (G.yds >= (G.mile + 1) * 100){ G.mile++; pts += 3; notes.push('+3 ' + (G.mile * 100) + '-YD BONUS'); }
+  let cat, title, tcls = '';
+  if (kind === 'td'){
+    G.td++; pts += 6; cat = 'td'; title = 'TOUCHDOWN!'; tcls = 'gold';
+    G.pending = 'round'; G.los = 25; G.fd = 35; G.down = 1;
+    SFX.td(); buzz([30, 40, 60]); confetti(p.x, p.y);
+  } else if (spot <= 0){
+    pts -= 2; cat = 'safety'; title = 'SAFETY'; tcls = 'bad'; G.pending = 'over'; G.endReason = 'SAFETY';
+    SFX.hit(); SFX.bad(); buzz(80);
+  } else {
+    SFX.hit(); buzz(40);
+    if (spot >= G.fd){
+      G.down = 1; G.los = spot; G.fd = Math.min(spot + 10, 100);
+      cat = gain >= 15 ? 'big' : 'first'; title = gain >= 15 ? 'EXPLOSIVE PLAY' : 'FIRST DOWN';
+    } else {
+      G.down++; G.los = spot;
+      cat = gain <= 0 ? 'loss' : gain >= 15 ? 'big' : 'short';
+      title = gain <= 0 ? (gain < 0 ? 'TACKLE FOR LOSS' : 'STUFFED') : gain >= 15 ? 'EXPLOSIVE PLAY' : 'GAIN OF ' + gain;
+      if (G.down > 4){ G.pending = 'over'; G.endReason = 'TURNOVER ON DOWNS'; cat = 'tod'; title = 'TURNOVER ON DOWNS'; tcls = 'bad'; SFX.bad(); }
+    }
+  }
+  G.fpts += pts;
+  G.plays.push(cat === 'td' ? '🏆' : cat === 'safety' ? '💀' : cat === 'tod' ? '❌' : gain <= 0 ? '🟥' : cat === 'big' ? '🔥' : cat === 'first' ? '🟩' : '🟨');
+  const sign = pts >= 0 ? '+' : '';
+  popup(sign + fmt1(pts) + ' FPTS', p.x, p.y + 2.6, pts >= 0 ? '#d7ff3a' : '#ff4d5e', 1.4);
+  notes.forEach((n, i) => popup(n, p.x, p.y + 4.2 + i * 1.6, '#ffd23f', 1.6));
+  let line = pick(LINES[cat] || LINES.short);
+  if (cat === 'td' && Math.random() < 0.6) line = pick(G.rb.td);
+  const yardTxt = cat === 'td' ? gain + '-yard score' : (gain >= 0 ? '+' : '') + gain + ' yds';
+  showToast(title + (cat === 'td' || cat === 'tod' || cat === 'safety' ? '' : ' · ' + yardTxt), line, tcls);
+  const el = $('hPts'); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
+  hud(); updateSpecialBtn();
+}
+
+function afterPlay(){
+  G.play++;
+  if (G.pending === 'over'){ G.pending = null; G.state = 'over'; gameOver(); return; }
+  if (G.pending === 'round'){ G.pending = null; G.round++; G.state = 'intro'; showRound(); return; }
+  setupPlay();
+}
+
+/* ============================== OVERLAYS ============================== */
+function show(id){ $(id).classList.remove('hidden'); }
+function hide(id){ $(id).classList.add('hidden'); }
+
+function showRound(){
+  const R = roundCfg(G.round);
+  $('rKicker').textContent = R.kicker;
+  $('rTitle').textContent = R.wk;
+  $('rSub').textContent = R.name;
+  $('rBossName').textContent = R.bossName;
+  $('rBossDesc').textContent = R.bossDesc;
+  $('rRumor').textContent = R.rumor;
+  G.cfg = R;
+  hud(); show('roundCard'); setTimeout(() => { try { $('btnGo').focus({ preventScroll:true }); } catch(e){} }, 50);
+}
+
+function goRound(){
+  hide('roundCard'); setupPlay();
+  showToast(G.cfg.wk + ' · ' + G.cfg.name.toUpperCase(), isCoarse ? 'Tap the field to hike. Drag to run, ★ for your special.' : 'Press an arrow key or Space to hike. ★ / Space for your special.', 'gold', 0);
+}
+
+let toastTimer = null;
+function showToast(t, l, cls = '', ms = 2800){
+  const el = $('toast');
+  el.querySelector('.t').textContent = t; el.querySelector('.t').className = 't ' + cls;
+  el.querySelector('.l').textContent = l;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  if (ms > 0) toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+}
+function hideToast(delay = 0){ clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('show'), delay); }
+
+function verdictFor(s){
+  if (s < 8) return 'BUST. Straight to the waiver wire.';
+  if (s < 16) return 'Flex-worthy. Barely.';
+  if (s < 25) return 'Solid RB2 week.';
+  if (s < 35) return 'RB1 overall vibes.';
+  if (s < 50) return 'League winner. Frame it.';
+  return 'Hall of Fame. The group chat is speechless.';
+}
+
+function managerName(){ return ($('mgrName').value || '').trim().slice(0, 18) || 'A league-mate'; }
+
+function gameOver(){
+  const R = roundCfg(G.round);
+  const fp = Math.round(G.fpts * 10) / 10;
+  $('oKicker').textContent = 'FINAL BOX SCORE · ' + G.endReason;
+  $('oTitle').textContent = fp >= 35 ? 'LEAGUE WINNER' : fp >= 16 ? 'NICE DAY AT THE OFFICE' : 'ROUGH WEEK';
+  $('oRB').textContent = G.rb.name + ' · ' + G.rb.team;
+  $('oRound').textContent = 'Reached ' + R.wk;
+  $('oCar').textContent = G.carries; $('oYds').textContent = G.yds; $('oLng').textContent = G.longest;
+  $('oTd').textContent = G.td; $('oPts').textContent = fmt1(fp);
+  $('oEmoji').textContent = G.plays.slice(-24).join('');
+  $('oVerdict').textContent = verdictFor(fp);
+  const vs = $('oVs');
+  if (G.challenge){
+    const d = Math.round((fp - G.challenge.s) * 10) / 10;
+    vs.classList.remove('hidden'); vs.classList.toggle('lose', d < 0);
+    vs.textContent = d > 0 ? '✅ You beat ' + G.challenge.n + ' by ' + fmt1(d) + '. Talk your talk.'
+                   : d < 0 ? '❌ ' + G.challenge.n + ' wins by ' + fmt1(-d) + '. Run it back?'
+                   : '🤝 Dead tie with ' + G.challenge.n + '. Somebody call the Commish.';
+  } else vs.classList.add('hidden');
+  const bests = store.get('bests', []);
+  const arr = Array.isArray(bests) ? bests : [];
+  arr.push({ s: fp, rb: G.rb.name, w: R.wk, t: Date.now() });
+  arr.sort((a, b) => (b.s || 0) - (a.s || 0));
+  store.set('bests', arr.slice(0, 5));
+  $('copyMsg').textContent = ''; $('bragBox').classList.add('hidden');
+  $('linkInput').value = store.get('link', '') || defaultLink();
+  show('overCard');
+}
+
+function defaultLink(){
+  if (SHARE_URL) return SHARE_URL;
+  try { if (window.top === window && /^https?:$/.test(location.protocol)) return location.origin + location.pathname; } catch(e){}
+  return '';
+}
+
+function buildBrag(){
+  const R = roundCfg(G.round), fp = Math.round(G.fpts * 10) / 10, nm = managerName();
+  const code = encodeChallenge({ n: nm, s: fp, r: G.rb.id, seed: G.seed, w: R.wk });
+  const lines = [
+    '🏈 JUKE SZN · Fantasy Playoff Edition',
+    nm + ' ran it with ' + G.rb.name + ': ' + G.yds + ' YDS · ' + G.td + ' TD · ' + fmt1(fp) + ' FPTS',
+    'Made it to: ' + R.wk + ' (' + R.name + ')',
+    G.plays.slice(-24).join(''),
+    'Verdict: ' + verdictFor(fp),
+  ];
+  if (G.challenge){
+    const d = fp - G.challenge.s;
+    lines.push('Head-to-head vs ' + G.challenge.n + ' (' + fmt1(G.challenge.s) + '): ' + (d > 0 ? 'W' : d < 0 ? 'L' : 'T'));
+  }
+  lines.push('', 'Same defense, same luck. Beat me. Challenge code:', code);
+  let link = ($('linkInput').value || '').trim();
+  if (link && /^https?:\/\//i.test(link)){
+    store.set('link', link);
+    lines.push('Play: ' + link + (link.includes('?') ? '&' : '?') + 'c=' + code);
+  }
+  return lines.join('\n');
+}
+
+async function copyText(t){
+  try { await navigator.clipboard.writeText(t); return true; } catch(e){}
+  try {
+    const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok;
+  } catch(e){ return false; }
+}
+
+/* ============================== PARTICLES ============================== */
+function popup(txt, x, y, col, life = 1.2){ G.parts.push({ txt, x, y, vx:0, vy:2.2, life, max:life, col }); }
+function confetti(x, y){
+  const cols = ['#d7ff3a','#ffd23f','#3aa0ff','#ff4d5e','#ffffff', G.rb.c1, G.rb.c2];
+  const n = reduceMotion ? 20 : 90;
+  for (let i = 0; i < n; i++){
+    const a = Math.random() * Math.PI * 2, s = 4 + Math.random() * 14;
+    G.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s + 6, life: 1.2 + Math.random(), max: 2.2, col: pick(cols), size: 2 + Math.random() * 4, conf:true, rot: Math.random() * 6 });
+  }
+}
+function kick(x, y, col){ G.parts.push({ x, y, vx:(Math.random() - 0.5) * 3, vy:-1 - Math.random() * 2, life:0.4, max:0.4, col, size:2 + Math.random() * 2 }); }
+
+/* ============================== INPUT ============================== */
+function inputVec(){
+  let x = 0, y = 0;
+  const k = input.keys;
+  if (k.has('ArrowLeft') || k.has('KeyA')) x -= 1;
+  if (k.has('ArrowRight') || k.has('KeyD')) x += 1;
+  if (k.has('ArrowUp') || k.has('KeyW')) y += 1;
+  if (k.has('ArrowDown') || k.has('KeyS')) y -= 1;
+  if (!x && !y && input.jActive){ x = input.jx; y = input.jy; }
+  const m = Math.hypot(x, y); if (m > 1){ x /= m; y /= m; }
+  return { x, y };
+}
+const MOVE_KEYS = new Set(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyA','KeyD','KeyW','KeyS']);
+window.addEventListener('keydown', e => {
+  const tag = (e.target && e.target.tagName) || '';
+  if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+  if (!G || G.state === 'over' || G.state === 'intro'){ return; }
+  if (e.code === 'KeyP' || e.code === 'Escape'){ togglePause(); e.preventDefault(); return; }
+  if (G.paused) return;
+  if (MOVE_KEYS.has(e.code)){ input.keys.add(e.code); e.preventDefault(); if (G.state === 'presnap') hike(); }
+  if (e.code === 'Space'){ e.preventDefault(); if (!e.repeat) useSpecial(); }
+  if (e.code === 'Enter' && G.state === 'presnap'){ e.preventDefault(); hike(); }
+});
+window.addEventListener('keyup', e => { input.keys.delete(e.code); });
+window.addEventListener('blur', () => { input.keys.clear(); input.jActive = false; if (G && G.state === 'live') pauseOn(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && G && (G.state === 'live' || G.state === 'presnap')) pauseOn(); });
+
+function toLogical(e){ const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height }; }
+cv.addEventListener('pointerdown', e => {
+  if (!G || G.paused || G.state === 'over' || G.state === 'intro') return;
+  SFX.init();
+  if (input.jid !== null) return;
+  try { cv.setPointerCapture(e.pointerId); } catch(err){}
+  const q = toLogical(e);
+  input.jid = e.pointerId; input.jActive = true; input.ox = q.x; input.oy = q.y; input.cx = q.x; input.cy = q.y; input.jx = 0; input.jy = 0;
+  if (G.state === 'presnap') hike();
+  e.preventDefault();
+});
+cv.addEventListener('pointermove', e => {
+  if (e.pointerId !== input.jid) return;
+  const q = toLogical(e), R = 70;
+  let dx = q.x - input.ox, dy = q.y - input.oy; const m = Math.hypot(dx, dy);
+  if (m > R){ input.ox += dx * (1 - R / m); input.oy += dy * (1 - R / m); dx = q.x - input.ox; dy = q.y - input.oy; }
+  input.cx = q.x; input.cy = q.y;
+  const mm = Math.hypot(dx, dy);
+  if (mm < 8){ input.jx = 0; input.jy = 0; } else { const s = Math.min(1, mm / (R * 0.75)); input.jx = dx / mm * s; input.jy = -dy / mm * s; }
+});
+const endPointer = e => { if (e.pointerId !== input.jid) return; input.jid = null; input.jActive = false; input.jx = input.jy = 0; };
+cv.addEventListener('pointerup', endPointer); cv.addEventListener('pointercancel', endPointer);
+
+$('btnSpecial').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SFX.init(); useSpecial(); });
+$('btnPause').addEventListener('click', () => togglePause());
+$('btnMute').addEventListener('click', () => { SFX.on = !SFX.on; store.set('sound', SFX.on); $('btnMute').textContent = SFX.on ? '🔊' : '🔇'; SFX.init(); });
+$('btnMute').textContent = SFX.on ? '🔊' : '🔇';
+
+function pauseOn(){ if (!G || G.paused || G.state === 'over' || G.state === 'intro') return; G.paused = true; input.keys.clear(); show('pauseCard'); }
+function togglePause(){ if (!G) return; if (G.paused){ G.paused = false; hide('pauseCard'); last = performance.now(); } else pauseOn(); }
+
+$('btnStart').addEventListener('click', () => { SFX.init(); SFX.pop(); store.set('mgr', $('mgrName').value.trim().slice(0, 18)); hide('menu'); newGame(); });
+$('btnGo').addEventListener('click', () => { SFX.init(); goRound(); });
+$('btnResume').addEventListener('click', () => togglePause());
+$('btnQuit').addEventListener('click', () => { if (G) G.paused = false; hide('pauseCard'); G = null; toMenu(); });
+$('btnAgain').addEventListener('click', () => { hide('overCard'); newGame(); });
+$('btnSwitch').addEventListener('click', () => { hide('overCard'); G = null; toMenu(); });
+$('btnBrag').addEventListener('click', async () => {
+  const txt = buildBrag();
+  let ok = false;
+  if (isCoarse && navigator.share){ try { await navigator.share({ text: txt }); ok = true; $('copyMsg').textContent = 'Shared. Let the trash talk begin.'; } catch(e){} }
+  if (!ok){
+    ok = await copyText(txt);
+    if (ok) $('copyMsg').textContent = 'Copied! Paste it in the league chat.';
+    else { const b = $('bragBox'); b.value = txt; b.classList.remove('hidden'); b.select(); $('copyMsg').textContent = 'Copy it from the box below.'; }
+  }
+});
+$('btnCh').addEventListener('click', () => {
+  const c = decodeChallenge($('chInput').value);
+  if (!c){ $('chMsg').textContent = 'That code didn\'t decode. Ask for a fresh one.'; return; }
+  pendingChallenge = c; $('chMsg').textContent = 'Challenge loaded. Pick any rusher and hit Start.'; renderChallengeBanner();
+});
+$('mgrName').value = store.get('mgr', '') || '';
+
+function toMenu(){
+  hide('roundCard'); hide('overCard'); hide('pauseCard'); $('toast').classList.remove('show');
+  buildMenu(); show('menu'); $('menu').scrollTop = 0; hud();
+}
+
+/* ============================== UPDATE ============================== */
+function update(dt){
+  if (G.state === 'live') updateLive(dt);
+  else if (G.state === 'dead'){ G.deadT -= dt; if (G.deadT <= 0) afterPlay(); }
+  G.picks.forEach(k => k.t += dt);
+  // particles
+  for (let i = G.parts.length - 1; i >= 0; i--){
+    const q = G.parts[i]; q.life -= dt;
+    if (q.life <= 0){ G.parts.splice(i, 1); continue; }
+    q.x += q.vx * dt; q.y += q.vy * dt;
+    if (q.conf){ q.vy -= 14 * dt; q.vx *= 0.98; q.rot += dt * 8; }
+  }
+  // camera
+  const target = G.state === 'presnap' || G.state === 'intro' ? G.los + 1 : G.p ? G.p.y : G.los;
+  cam += (target - cam) * Math.min(1, dt * 5);
+  cam = clamp(cam, -12 + (H * (1 - CAM_FRAC)) / PPY, 112 - (H * CAM_FRAC) / PPY);
+  const tx = clamp(FX0 + (G.p ? G.p.x : CX) * PPY - W / 2, 0, WORLD_PX - W);
+  camX += (tx - camX) * Math.min(1, dt * 4);
+}
+
+function updateLive(dt){
+  const p = G.p, rb = G.rb, R = G.cfg;
+  G.t += dt;
+  const iv = inputVec();
+  let maxS = rb.maxS * (p.boost > 0 ? 1.18 : 1) * (p.spT > 0 && rb.sp === 'burst' ? 1.45 : 1) * (p.spT > 0 && rb.sp === 'truck' ? 1.08 : 1);
+  const acc = rb.acc * (R.snow ? 0.5 : 1) * (p.spT > 0 && rb.sp === 'burst' ? 1.6 : 1);
+  const tvx = iv.x * maxS, tvy = iv.y * maxS;
+  let dvx = tvx - p.vx, dvy = tvy - p.vy; const dl = Math.hypot(dvx, dvy), step = acc * dt;
+  if (dl > step){ dvx *= step / dl; dvy *= step / dl; }
+  p.vx += dvx; p.vy += dvy;
+  p.x += p.vx * dt; p.y += p.vy * dt;
+  if (p.x < 0.7){ p.x = 0.7; p.vx = Math.max(0, p.vx); }
+  if (p.x > FIELD_W - 0.7){ p.x = FIELD_W - 0.7; p.vx = Math.min(0, p.vx); }
+  p.y = Math.max(p.y, -9);
+  const sp = Math.hypot(p.vx, p.vy);
+  if (sp > 0.6) p.face = Math.atan2(p.vy, p.vx);
+  p.spT -= dt; p.inv -= dt; p.boost -= dt;
+  if ((p.spT > 0 && (rb.sp === 'burst' || rb.sp === 'spin' || rb.sp === 'truck')) || p.boost > 0){
+    p.trail.push({ x:p.x, y:p.y, a:0.45 });
+  }
+  p.trail.forEach(t => t.a -= dt * 1.6); p.trail = p.trail.filter(t => t.a > 0).slice(-14);
+  p.kick += dt * sp; if (p.kick > 1.2){ p.kick = 0; kick(p.x, p.y - 0.5, R.snow ? '#ffffff' : '#6b4a2a'); }
+
+  if (p.y >= 100){ endPlay('td'); return; }
+
+  G.defs.forEach(d => updateDef(d, dt));
+  // separation between defenders
+  for (let i = 0; i < G.defs.length; i++) for (let j = i + 1; j < G.defs.length; j++){
+    const a = G.defs[i], b = G.defs[j], dx = b.x - a.x, dy = b.y - a.y, dd = Math.hypot(dx, dy) || 0.01, min = a.r + b.r + 0.1;
+    if (dd < min){ const push = (min - dd) / 2, nx = dx / dd, ny = dy / dd; a.x -= nx * push; a.y -= ny * push; b.x += nx * push; b.y += ny * push; }
+  }
+  // pickups
+  for (let i = G.picks.length - 1; i >= 0; i--){
+    const k = G.picks[i];
+    if (Math.hypot(k.x - p.x, k.y - p.y) < 1.7){
+      G.picks.splice(i, 1); SFX.pop(); buzz(10);
+      if (k.type === 'gem'){ G.fpts += 1; p.boost = 2.2; popup('+1 WAIVER GEM 💎', p.x, p.y + 2, '#7ff6ff', 1.3); hud(); }
+      if (k.type === 'scoop'){ p.charges = Math.min(p.charges + 1, 3); popup('INSIDER SCOOP: +1 ★', p.x, p.y + 2, '#ffd23f', 1.3); }
+      if (k.type === 'cuff'){ p.cuff++; popup('HANDCUFF: +1 TACKLE SAVE 🔗', p.x, p.y + 2, '#ffffff', 1.3); }
+      updateSpecialBtn();
+    }
+  }
+  // contact
+  const ghost = p.inv > 0 || (p.spT > 0 && (rb.sp === 'spin' || rb.sp === 'hurdle'));
+  for (const d of G.defs){
+    if (d.stun > 0) continue;
+    if (Math.hypot(d.x - p.x, d.y - p.y) < p.r + d.r){
+      if (ghost) continue;
+      if (p.spT > 0 && rb.sp === 'truck'){ knock(d, 'TRUCKED!'); continue; }
+      if (p.stiff > 0){ p.stiff--; knock(d, 'STIFF ARM!'); p.inv = 0.25; updateSpecialBtn(); continue; }
+      if (p.cuff > 0){ p.cuff--; knock(d, 'HANDCUFF SAVE!'); p.inv = 0.45; continue; }
+      const chance = rb.brk * (d.boss === 'commish' ? 0.45 : d.boss ? 0.75 : 1) * (R.snow ? 0.85 : 1);
+      if (G.rng2() < chance){ knock(d, 'BROKEN TACKLE!'); p.vx *= 0.55; p.vy *= 0.55; p.inv = 0.3; continue; }
+      d.vx *= 0.2; d.vy *= 0.2; d.tackler = true;
+      endPlay('tackle'); return;
+    }
+  }
+}
+
+function knock(d, label){
+  const p = G.p;
+  d.stun = 1.7; const dx = d.x - p.x, dy = d.y - p.y, m = Math.hypot(dx, dy) || 1;
+  d.vx = dx / m * 7; d.vy = dy / m * 7;
+  popup(label, d.x, d.y + 1.8, '#ffffff', 1.0);
+  SFX.hit(); buzz(20);
+}
+
+function updateDef(d, dt){
+  const p = G.p, R = G.cfg;
+  if (d.stun > 0){
+    d.stun -= dt; d.vx *= Math.pow(0.05, dt); d.vy *= Math.pow(0.05, dt);
+    d.x = clamp(d.x + d.vx * dt, 0.5, FIELD_W - 0.5); d.y += d.vy * dt; return;
+  }
+  let spd = d.spd;
+  const crossed = p.y > G.los + 0.5 || G.t > 1.8;
+  const dx = p.x - d.x, dy = p.y - d.y, dist = Math.hypot(dx, dy);
+  const tl = Math.min(dist / Math.max(spd, 1), 1.1) * d.lead;
+  let tx = p.x + p.vx * tl, ty = p.y + p.vy * tl;
+  if (d.engage > 0){ d.engage -= dt; spd *= 0.16; }
+  else if (d.read > 0){ d.read -= dt; spd *= 0.35; }
+  if (!crossed && (d.pos === 'CB' || d.pos === 'S')){ tx = d.hx * 0.55 + p.x * 0.45; ty = d.hy; spd *= 0.55; }
+  if (d.boss === 'vulture' && p.y < Math.min(78, d.hy - 18) && dist > 16){ tx = CX + Math.sin(G.t * 1.3 + d.hx) * 11; ty = d.hy; spd *= 0.45; }
+  if (d.boss === 'veto' && dist > 7){ tx = p.x + p.vx * 0.25; ty = Math.max(d.y - 0.3, p.y + 4); }
+  if (d.boss === 'commish'){ tx = p.x; ty = p.y; }
+  const ax = tx - d.x, ay = ty - d.y, al = Math.hypot(ax, ay) || 1;
+  const arrive = Math.min(1, al / 1.5);
+  const wantX = ax / al * spd * arrive, wantY = ay / al * spd * arrive;
+  const k = Math.min(1, dt * d.agil * (R.snow ? 0.6 : 1));
+  d.vx += (wantX - d.vx) * k; d.vy += (wantY - d.vy) * k;
+  d.x = clamp(d.x + d.vx * dt, 0.6, FIELD_W - 0.6); d.y = clamp(d.y + d.vy * dt, -9, 109);
+  if (Math.hypot(d.vx, d.vy) > 0.5) d.face = Math.atan2(d.vy, d.vx);
+  if (d.hot && Math.random() < dt * 14) G.parts.push({ x:d.x + (Math.random() - 0.5) * 0.8, y:d.y - 0.6, vx:0, vy:-1.5, life:0.35, max:0.35, col: Math.random() < 0.5 ? '#ff7a1a' : '#ffd23f', size:3 });
+}
+
+/* ============================== HUD ============================== */
+const ORD = ['1st','2nd','3rd','4th'];
+function spotText(y){ if (y === 50) return 'MIDFIELD'; return y < 50 ? 'OWN ' + y : 'OPP ' + (100 - y); }
+function hud(){
+  if (!G){ $('hRound').textContent = 'PICK A RUSHER'; $('hDown').textContent = 'PRE-GAME'; $('hSpot').textContent = 'KICKOFF SOON'; $('hYds').textContent = 'WEEK 13 · 2026'; $('hPts').textContent = '0.0'; return; }
+  const R = roundCfg(G.round);
+  $('hRound').textContent = R.wk + ' · ' + R.name.toUpperCase();
+  $('hDown').textContent = ORD[Math.min(G.down, 4) - 1] + ' & ' + (G.fd >= 100 ? 'GOAL' : (G.fd - G.los));
+  $('hSpot').textContent = spotText(G.los);
+  $('hYds').textContent = G.yds + ' YDS · ' + G.td + ' TD';
+  $('hPts').textContent = fmt1(G.fpts);
+}
+function updateSpecialBtn(){
+  const b = $('btnSpecial');
+  if (!G){ b.classList.add('empty'); return; }
+  const p = G.p, rb = G.rb;
+  b.querySelector('.nm').textContent = rb.spShort;
+  const n = p ? p.charges : 1;
+  const extra = p && p.stiff ? ' 💪' + p.stiff : '';
+  b.querySelector('.dots').textContent = (n > 0 ? '●'.repeat(n) : '○') + extra;
+  b.classList.toggle('empty', n <= 0);
+  b.classList.toggle('ready', n > 0 && G.state === 'live');
+}
+
+/* ============================== RENDER ============================== */
+const sx = x => FX0 + x * PPY - camX;
+const sy = y => H * CAM_FRAC - (y - cam) * PPY;
+const FONT = (px) => px + "px 'Bungee', Impact, 'Arial Black', sans-serif";
+
+function drawField(snowy){
+  ctx.fillStyle = '#0f2a18'; ctx.fillRect(0, 0, W, H);
+  const yTop = cam + (H * CAM_FRAC) / PPY + 1, yBot = cam - (H * (1 - CAM_FRAC)) / PPY - 1;
+  // stripes
+  for (let y = Math.floor(yBot / 5) * 5; y < yTop; y += 5){
+    if (y < 0 || y >= 100) continue;
+    ctx.fillStyle = (Math.floor(y / 5) % 2) ? '#2e7f3d' : '#297438';
+    ctx.fillRect(sx(0), sy(y + 5), FIELD_PX, 5 * PPY + 0.5);
+  }
+  // end zones
+  drawEndZone(100, 110, '#3b1d6e', '#5a2fa3', 'PAY DIRT', '#d7ff3a');
+  drawEndZone(-10, 0, '#1a3558', '#234a78', 'OWN END ZONE', 'rgba(255,255,255,.35)');
+  // sidelines
+  ctx.fillStyle = '#163d24'; ctx.fillRect(0, 0, sx(0), H); ctx.fillRect(sx(FIELD_W), 0, W, H);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(sx(0) - 3, 0, 3, H); ctx.fillRect(sx(FIELD_W), 0, 3, H);
+  // yard lines
+  for (let y = Math.ceil(yBot / 5) * 5; y <= yTop; y += 5){
+    if (y < 0 || y > 100) continue;
+    const yy = sy(y);
+    ctx.fillStyle = y === 0 || y === 100 ? '#ffffff' : 'rgba(255,255,255,.75)';
+    ctx.fillRect(sx(0), yy - (y % 50 === 0 ? 2 : 1), FIELD_PX, y % 50 === 0 ? 4 : 2);
+    if (y % 10 === 0 && y > 0 && y < 100){
+      const lbl = String(y <= 50 ? y : 100 - y);
+      ctx.save(); ctx.font = FONT(26); ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(lbl, sx(8), yy); ctx.fillText(lbl, sx(FIELD_W - 8), yy); ctx.restore();
+    }
+  }
+  // hash marks
+  ctx.fillStyle = 'rgba(255,255,255,.55)';
+  for (let y = Math.ceil(yBot); y <= yTop; y++){
+    if (y <= 0 || y >= 100 || y % 5 === 0) continue;
+    const yy = sy(y);
+    [0.6, 23.58, 29.75, FIELD_W - 0.6].forEach(hx => ctx.fillRect(sx(hx) - 5, yy - 0.75, 10, 1.5));
+  }
+  if (snowy){ ctx.fillStyle = 'rgba(235,245,255,.20)'; ctx.fillRect(0, 0, W, H); }
+}
+function drawEndZone(y0, y1, c1, c2, label, lc){
+  const top = sy(y1), bot = sy(y0);
+  if (bot < 0 || top > H) return;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(sx(0), top, FIELD_PX, bot - top); ctx.clip();
+  ctx.fillStyle = c1; ctx.fillRect(sx(0), top, FIELD_PX, bot - top);
+  ctx.strokeStyle = c2; ctx.lineWidth = 14;
+  for (let x = -200; x < FIELD_PX + 100; x += 44){ ctx.beginPath(); ctx.moveTo(sx(0) + x, bot); ctx.lineTo(sx(0) + x + (bot - top), top); ctx.stroke(); }
+  ctx.font = FONT(60); ctx.fillStyle = lc; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(label, sx(CX), (top + bot) / 2);
+  ctx.restore();
+}
+
+function drawShadow(x, y, r, off = 0.25){
+  ctx.fillStyle = 'rgba(0,0,0,.28)';
+  ctx.beginPath(); ctx.ellipse(sx(x) + off * PPY, sy(y) + off * PPY * 0.9, r * PPY, r * PPY * 0.75, 0, 0, Math.PI * 2); ctx.fill();
+}
+function drawBody(x, y, r, fill, ring, num, numCol, face, opts = {}){
+  const X = sx(x), Y = sy(y), R = r * PPY * (opts.scale || 1);
+  ctx.save(); ctx.globalAlpha = opts.alpha == null ? 1 : opts.alpha;
+  if (opts.glow){ ctx.shadowColor = opts.glow; ctx.shadowBlur = 18; }
+  const g = ctx.createRadialGradient(X - R * 0.35, Y - R * 0.4, R * 0.2, X, Y, R);
+  g.addColorStop(0, shade(fill, 0.35)); g.addColorStop(1, fill);
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(X, Y, R, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.lineWidth = Math.max(2, R * 0.2); ctx.strokeStyle = ring; ctx.stroke();
+  // facemask (face is world angle; screen y is inverted)
+  const fa = -face;
+  ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2.2;
+  ctx.beginPath(); ctx.arc(X, Y, R * 0.78, fa - 0.55, fa + 0.55); ctx.stroke();
+  if (num != null){
+    ctx.fillStyle = numCol; ctx.font = FONT(Math.round(R * 0.85)); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(num, X, Y + 1);
+  }
+  ctx.restore();
+}
+function shade(hex, amt){
+  const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  r = Math.round(r + (255 - r) * amt); g = Math.round(g + (255 - g) * amt); b = Math.round(b + (255 - b) * amt);
+  return 'rgb(' + r + ',' + g + ',' + b + ')';
+}
+function label(txt, x, y, bg, fg){
+  ctx.save(); ctx.font = FONT(11); const w = ctx.measureText(txt).width + 12;
+  const X = sx(x), Y = sy(y);
+  ctx.fillStyle = bg; roundRect(X - w / 2, Y - 9, w, 18, 9); ctx.fill();
+  ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, X, Y + 1);
+  ctx.restore();
+}
+function roundRect(x, y, w, h, r){ ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+
+function render(){
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const R = G ? (G.cfg || roundCfg(G.round)) : null;
+  drawField(R && R.snow);
+  if (!G){ drawIdle(); return; }
+  const p = G.p;
+  // line of scrimmage + line to gain
+  if (G.state !== 'intro'){
+    ctx.fillStyle = 'rgba(58,160,255,.9)'; ctx.fillRect(sx(0), sy(G.los) - 2, FIELD_PX, 4);
+    if (G.fd < 100){ ctx.fillStyle = 'rgba(255,214,0,.95)'; ctx.fillRect(sx(0), sy(G.fd) - 2, FIELD_PX, 4); }
+  }
+  if (!p) return;
+  // pickups
+  G.picks.forEach(k => {
+    const bob = Math.sin(k.t * 4) * 0.25;
+    drawShadow(k.x, k.y, 0.6, 0.15);
+    const X = sx(k.x), Y = sy(k.y + bob);
+    ctx.save();
+    ctx.fillStyle = k.type === 'gem' ? 'rgba(127,246,255,.25)' : k.type === 'scoop' ? 'rgba(255,210,63,.25)' : 'rgba(255,255,255,.22)';
+    ctx.beginPath(); ctx.arc(X, Y, 15 + Math.sin(k.t * 6) * 2, 0, Math.PI * 2); ctx.fill();
+    ctx.font = '20px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(k.type === 'gem' ? '💎' : k.type === 'scoop' ? '📰' : '🔗', X, Y + 1);
+    ctx.restore();
+  });
+  // OL
+  const olA = G.state === 'presnap' ? 1 : Math.max(0.3, 1 - G.t * 0.5);
+  G.ol.forEach(o => { drawShadow(o.x, o.y, 0.85); drawBody(o.x, o.y, 0.85, G.rb.c1, G.rb.c2, o.num, '#ffffff', Math.PI / 2, { alpha: olA }); });
+  // defenders (far first)
+  const ds = G.defs.slice().sort((a, b) => b.y - a.y);
+  ds.forEach(d => drawShadow(d.x, d.y, d.r));
+  ds.forEach(d => {
+    const b = d.boss ? BOSS[d.boss] : null;
+    const fill = d.stun > 0 ? '#9aa3b2' : b ? b.col : '#f3f6fb';
+    const ring = b ? b.ring : '#d7263d';
+    const nc = b && d.boss !== 'commish' ? '#ffffff' : '#1a2233';
+    drawBody(d.x, d.y, d.r, fill, ring, d.num, nc, d.face, { scale: d.stun > 0 ? 0.9 : 1, alpha: d.stun > 0 ? 0.75 : 1 });
+    if (b && d.stun <= 0) label(b.label, d.x, d.y + d.r + 1.2, b.col, d.boss === 'commish' ? '#1a1a1a' : '#ffffff');
+  });
+  // player trail
+  p.trail.forEach(t => { ctx.globalAlpha = Math.max(0, t.a) * 0.6; ctx.fillStyle = G.rb.c1; ctx.beginPath(); ctx.arc(sx(t.x), sy(t.y), p.r * PPY, 0, Math.PI * 2); ctx.fill(); });
+  ctx.globalAlpha = 1;
+  // player
+  const air = p.spT > 0 && G.rb.sp === 'hurdle';
+  const airS = air ? 1 + Math.sin((1 - p.spT / 0.85) * Math.PI) * 0.45 : 1;
+  drawShadow(p.x, p.y, p.r * 0.95, air ? 0.25 + (airS - 1) * 2 : 0.25);
+  // you-ring
+  const pulse = 0.5 + Math.sin(performance.now() / 180) * 0.5;
+  ctx.strokeStyle = 'rgba(215,255,58,' + (0.45 + pulse * 0.4) + ')'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(sx(p.x), sy(p.y), p.r * PPY * airS + 7 + pulse * 2, 0, Math.PI * 2); ctx.stroke();
+  let glow = null;
+  if (p.spT > 0){ glow = G.rb.sp === 'truck' ? '#ff7a1a' : '#d7ff3a'; }
+  if (p.boost > 0) glow = '#7ff6ff';
+  drawBody(p.x, p.y, p.r, G.rb.c1, G.rb.c2, G.rb.num, '#ffffff', p.face, { scale: airS, glow });
+  // football tucked
+  const fa = -p.face + Math.PI / 2, br = p.r * PPY * airS;
+  ctx.save(); ctx.translate(sx(p.x) + Math.cos(fa) * br * 0.95, sy(p.y) + Math.sin(fa) * br * 0.95); ctx.rotate(fa);
+  ctx.fillStyle = '#8b4a1f'; ctx.beginPath(); ctx.ellipse(0, 0, 4.2, 6.5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-1.8, 0); ctx.lineTo(1.8, 0); ctx.stroke(); ctx.restore();
+  if (p.spT > 0 && G.rb.sp === 'spin'){
+    ctx.save(); ctx.strokeStyle = '#d7ff3a'; ctx.lineWidth = 3; const a = performance.now() / 60;
+    ctx.beginPath(); ctx.arc(sx(p.x), sy(p.y), br + 12, a, a + 1.6); ctx.stroke();
+    ctx.beginPath(); ctx.arc(sx(p.x), sy(p.y), br + 12, a + Math.PI, a + Math.PI + 1.6); ctx.stroke(); ctx.restore();
+  }
+  if (p.stiff > 0) label('💪 x' + p.stiff, p.x, p.y + p.r + 1.4, 'rgba(10,16,30,.85)', '#d7ff3a');
+  if (p.cuff > 0) label('🔗 x' + p.cuff, p.x, p.y - p.r - 1.3, 'rgba(10,16,30,.85)', '#ffffff');
+  // particles
+  G.parts.forEach(q => {
+    const a = Math.max(0, Math.min(1, q.life / (q.max * 0.5)));
+    ctx.globalAlpha = a;
+    if (q.txt){
+      ctx.font = FONT(16); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.65)'; ctx.strokeText(q.txt, sx(q.x), sy(q.y)); ctx.fillStyle = q.col; ctx.fillText(q.txt, sx(q.x), sy(q.y));
+    } else if (q.conf){
+      ctx.save(); ctx.translate(sx(q.x), sy(q.y)); ctx.rotate(q.rot); ctx.fillStyle = q.col; ctx.fillRect(-q.size, -q.size / 2, q.size * 2, q.size); ctx.restore();
+    } else { ctx.fillStyle = q.col; ctx.fillRect(sx(q.x) - q.size / 2, sy(q.y) - q.size / 2, q.size, q.size); }
+  });
+  ctx.globalAlpha = 1;
+  if (R && R.snow) drawSnow();
+  // pre-snap prompt
+  if (G.state === 'presnap' && !G.paused){
+    const t = performance.now() / 400;
+    ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = FONT(30); ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(0,0,0,.55)';
+    const dd = ORD[Math.min(G.down, 4) - 1] + ' & ' + (G.fd >= 100 ? 'GOAL' : (G.fd - G.los));
+    const py = Math.min(sy(G.p.y) + 70, H - 70);
+    ctx.strokeText(dd, W / 2, py); ctx.fillStyle = '#ffffff'; ctx.fillText(dd, W / 2, py);
+    ctx.globalAlpha = 0.65 + Math.sin(t * 2) * 0.35; ctx.font = FONT(17);
+    const msg = isCoarse ? 'TAP THE FIELD TO HIKE' : 'ARROW KEY OR SPACE TO HIKE';
+    ctx.strokeText(msg, W / 2, py + 36); ctx.fillStyle = '#d7ff3a'; ctx.fillText(msg, W / 2, py + 36);
+    ctx.restore();
+  }
+  if (G.state === 'dead' && G.pending === 'round'){
+    ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = FONT(64);
+    const s = 1 + Math.sin(performance.now() / 120) * 0.04; ctx.translate(W / 2, H * 0.4); ctx.scale(s, s);
+    ctx.lineWidth = 10; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.strokeText('TOUCHDOWN', 0, 0); ctx.fillStyle = '#d7ff3a'; ctx.fillText('TOUCHDOWN', 0, 0);
+    ctx.restore();
+  }
+  // joystick
+  if (input.jActive && G.state === 'live'){
+    ctx.save(); ctx.globalAlpha = 0.5; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(input.ox, input.oy, 70, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#d7ff3a'; ctx.beginPath(); ctx.arc(input.ox + input.jx * 52, input.oy - input.jy * 52, 24, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+}
+
+function drawSnow(){
+  if (snow.length === 0) for (let i = 0; i < (reduceMotion ? 30 : 110); i++) snow.push({ x: Math.random() * W, y: Math.random() * H, v: 30 + Math.random() * 60, r: 1 + Math.random() * 2.4, d: Math.random() * 6 });
+  ctx.fillStyle = 'rgba(255,255,255,.85)';
+  const now = performance.now() / 1000;
+  snow.forEach(f => {
+    f.y += f.v / 60; f.x += Math.sin(now + f.d) * 0.4;
+    if (f.y > H){ f.y = -5; f.x = Math.random() * W; }
+    ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill();
+  });
+}
+
+function drawIdle(){
+  // menu backdrop: some drifting defenders
+  ctx.globalAlpha = 0.5;
+  for (let i = 0; i < 9; i++){
+    const x = 8 + ((i * 37) % 38) + Math.sin(idleT * 0.6 + i) * 2;
+    const y = cam - 10 + ((i * 23) % 50);
+    drawBody(x, y, 0.85, '#f3f6fb', '#d7263d', 90 - i * 7, '#1a2233', -Math.PI / 2);
+  }
+  ctx.globalAlpha = 1;
+}
+
+/* ============================== LOOP ============================== */
+let last = performance.now();
+function frame(now){
+  const dt = Math.min(0.033, (now - last) / 1000); last = now;
+  try {
+    if (G && !G.paused) update(dt);
+    if (!G){ idleT += dt; cam = 35 + Math.sin(idleT * 0.15) * 12; camX = (WORLD_PX - W) / 2; }
+    render();
+  } catch(err){ console.error(err); }
+  requestAnimationFrame(frame);
+}
+
+/* ============================== BOOT ============================== */
+function buildTicker(){
+  const el = $('tkInner'); el.textContent = '';
+  let len = 0;
+  const items = TICKER.slice();
+  items.forEach((t, i) => {
+    const b = document.createElement('b'); b.textContent = t[0];
+    el.append(b, document.createTextNode(t[1]));
+    len += t[0].length + t[1].length;
+    if (i < items.length - 1){ const s = document.createElement('span'); s.className = 'sep'; s.textContent = '◆'; el.append(s); }
+  });
+  el.style.animationDuration = Math.round(len * 0.13) + 's';
+}
+
+function boot(){
+  buildTicker(); buildMenu(); layout(); hud(); updateSpecialBtn();
+  try {
+    const c = new URLSearchParams(location.search).get('c');
+    if (c){ const d = decodeChallenge(c); if (d){ pendingChallenge = d; renderChallengeBanner(); } }
+  } catch(e){}
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => layout()).catch(()=>{});
+  requestAnimationFrame(frame);
+}
+boot();
+
+// test hook (harmless): lets automated playtests read state
+window.__juke = { get G(){ return G; }, input, hike, useSpecial };
+})();
+</script>
+</body>
+</html>
